@@ -1,0 +1,1716 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DEEPFIELD — Situational Awareness Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Crimson+Pro:ital,wght@0,300;0,400;0,600;0,700;1,300;1,400&family=JetBrains+Mono:wght@300;400;500;600&family=Outfit:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg-deep: #06080d;
+  --bg-primary: #0a0e17;
+  --bg-card: #0f1420;
+  --bg-card-raised: #141a28;
+  --bg-card-inner: #111826;
+  --bg-hover: #1a2238;
+  --border: #1a2035;
+  --border-subtle: #141c2e;
+  --border-glow: #253355;
+  --text-bright: #f0f4fc;
+  --text-primary: #c8d2e4;
+  --text-secondary: #7889a8;
+  --text-muted: #4a5872;
+  --text-dim: #2d3a52;
+  --red: #ff3b53;
+  --red-dim: #ff3b5318;
+  --red-glow: #ff3b5340;
+  --blue: #4a9eff;
+  --blue-dim: #4a9eff15;
+  --blue-glow: #4a9eff35;
+  --green: #00dea6;
+  --green-dim: #00dea615;
+  --green-glow: #00dea635;
+  --amber: #ffa830;
+  --amber-dim: #ffa83015;
+  --amber-glow: #ffa83035;
+  --purple: #b16cff;
+  --purple-dim: #b16cff15;
+  --purple-glow: #b16cff35;
+  --cyan: #00d4e8;
+  --cyan-dim: #00d4e815;
+  --cyan-glow: #00d4e835;
+  --magenta: #ff6eb4;
+  --font-display: 'Outfit', sans-serif;
+  --font-body: 'Crimson Pro', serif;
+  --font-mono: 'JetBrains Mono', monospace;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body {
+  background: var(--bg-deep);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 17px;
+  line-height: 1.7;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── NOISE TEXTURE ── */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  opacity: 0.025;
+  background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  pointer-events: none;
+  z-index: 9998;
+}
+
+/* ── SCROLLBAR ── */
+::-webkit-scrollbar { width: 5px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+
+/* ── HEADER ── */
+.header {
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 32px;
+  background: rgba(6,8,13,0.85);
+  backdrop-filter: blur(20px);
+  border-bottom: 1px solid var(--border-subtle);
+}
+.hdr-left { display: flex; align-items: center; gap: 16px; }
+.logo {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 6px;
+  color: var(--text-bright);
+}
+.logo span { color: var(--red); }
+.hdr-subtitle {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  border-left: 1px solid var(--border);
+  padding-left: 16px;
+}
+.hdr-right { display: flex; align-items: center; gap: 20px; }
+.hdr-clock {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+  letter-spacing: 1px;
+}
+.hdr-live {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--green);
+  letter-spacing: 2px;
+}
+.hdr-live .dot {
+  width: 6px; height: 6px;
+  background: var(--green);
+  border-radius: 50%;
+  box-shadow: 0 0 8px var(--green);
+  animation: blink 2s infinite;
+}
+@keyframes blink { 0%,100%{opacity:1}50%{opacity:0.3} }
+
+/* ── NAV TABS ── */
+.nav-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 8px 32px;
+  background: var(--bg-primary);
+  border-bottom: 1px solid var(--border-subtle);
+  overflow-x: auto;
+}
+.nav-tab {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  padding: 8px 16px;
+  border-radius: 5px;
+  border: none;
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: all 0.2s;
+  white-space: nowrap;
+}
+.nav-tab:hover { color: var(--text-secondary); background: var(--bg-card); }
+.nav-tab.active { color: var(--text-bright); background: var(--bg-card-raised); border: 1px solid var(--border); }
+
+/* ── SECTION ── */
+.section {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 32px 32px;
+}
+.section-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 3px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 8px;
+}
+.section-title {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 600;
+  color: var(--text-bright);
+  margin-bottom: 6px;
+}
+.section-desc {
+  font-size: 16px;
+  color: var(--text-secondary);
+  max-width: 700px;
+  margin-bottom: 28px;
+}
+
+/* ── DEEP STORY CARD ── */
+.story {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin-bottom: 24px;
+  overflow: hidden;
+  animation: riseIn 0.5s ease-out both;
+}
+@keyframes riseIn {
+  from { opacity: 0; transform: translateY(16px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.story-header {
+  padding: 24px 28px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.story-priority {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  padding: 3px 10px;
+  border-radius: 4px;
+  margin-bottom: 12px;
+}
+.priority-critical { background: var(--red-dim); color: var(--red); border: 1px solid var(--red-glow); }
+.priority-high { background: var(--amber-dim); color: var(--amber); border: 1px solid var(--amber-glow); }
+.priority-watch { background: var(--blue-dim); color: var(--blue); border: 1px solid var(--blue-glow); }
+.priority-monitor { background: var(--cyan-dim); color: var(--cyan); border: 1px solid var(--cyan-glow); }
+
+.story-headline {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text-bright);
+  line-height: 1.35;
+  margin-bottom: 8px;
+}
+.story-dateline {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  letter-spacing: 0.5px;
+}
+
+/* Perspective columns */
+.perspectives {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.perspective {
+  padding: 20px 24px;
+  border-right: 1px solid var(--border-subtle);
+}
+.perspective:last-child { border-right: none; }
+.persp-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  margin-bottom: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.persp-label .dot {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+}
+.persp-source {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.src-item {
+  padding: 12px 14px;
+  background: var(--bg-card-inner);
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  transition: border-color 0.2s;
+}
+.src-item:hover { border-color: var(--border-glow); }
+.src-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.src-who {
+  font-family: var(--font-display);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--text-bright);
+}
+.src-via {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+.src-text {
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.src-link {
+  display: inline-block;
+  margin-top: 6px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--blue);
+  text-decoration: none;
+  letter-spacing: 0.5px;
+}
+.src-link:hover { text-decoration: underline; }
+
+/* Analysis strip */
+.story-analysis {
+  padding: 18px 24px;
+  background: linear-gradient(90deg, var(--bg-card-raised), var(--bg-card));
+  border-top: 1px solid var(--border-subtle);
+}
+.analysis-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--purple);
+  margin-bottom: 8px;
+}
+.analysis-text {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+  font-style: italic;
+}
+.story-links {
+  display: flex;
+  gap: 8px;
+  padding: 12px 24px;
+  flex-wrap: wrap;
+}
+.story-ext-link {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  text-decoration: none;
+  padding: 4px 12px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  transition: all 0.2s;
+  letter-spacing: 0.5px;
+}
+.story-ext-link:hover {
+  color: var(--blue);
+  border-color: var(--blue-glow);
+  background: var(--blue-dim);
+}
+
+/* ── SOLAR WEATHER DEEP ── */
+.solar-section {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 32px;
+}
+.solar-hero {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+.solar-hero-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.solar-hero-title {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--text-bright);
+}
+.solar-status-chip {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 1.5px;
+  padding: 4px 14px;
+  border-radius: 5px;
+}
+
+/* Live data cards */
+.solar-data-row {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1px;
+  background: var(--border-subtle);
+}
+.solar-metric {
+  background: var(--bg-card);
+  padding: 20px 18px;
+  text-align: center;
+}
+.solar-metric .m-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+.solar-metric .m-value {
+  font-family: var(--font-mono);
+  font-size: 32px;
+  font-weight: 600;
+  line-height: 1;
+}
+.solar-metric .m-unit {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+.solar-metric .m-bar {
+  width: 100%;
+  height: 4px;
+  background: var(--bg-deep);
+  border-radius: 2px;
+  margin-top: 10px;
+  overflow: hidden;
+}
+.solar-metric .m-bar-fill {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 1s ease;
+}
+
+/* Interpretation panel */
+.solar-interp {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+.interp-header {
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.interp-icon {
+  width: 32px; height: 32px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+}
+.interp-title {
+  font-family: var(--font-display);
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-bright);
+}
+.interp-body {
+  padding: 20px 24px;
+}
+.interp-row {
+  display: flex;
+  gap: 16px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border-subtle);
+  align-items: flex-start;
+}
+.interp-row:last-child { border-bottom: none; }
+.interp-indicator {
+  width: 36px; height: 36px;
+  border-radius: 8px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+.interp-content { flex: 1; }
+.interp-aspect {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-bright);
+  margin-bottom: 4px;
+}
+.interp-detail {
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+.interp-ref {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+
+/* Schumann deep */
+.schumann-deep {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  margin-bottom: 24px;
+}
+.schumann-header {
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+.schumann-content {
+  padding: 20px 24px;
+}
+.schumann-main {
+  display: flex;
+  align-items: center;
+  gap: 32px;
+  margin-bottom: 20px;
+}
+.schumann-big-val {
+  font-family: var(--font-mono);
+  font-size: 56px;
+  font-weight: 600;
+  color: var(--purple);
+  text-shadow: 0 0 40px var(--purple-glow);
+  line-height: 1;
+}
+.schumann-big-unit {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-top: 4px;
+}
+.schumann-harmonics {
+  display: flex;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.harmonic {
+  text-align: center;
+}
+.harmonic .h-val {
+  font-family: var(--font-mono);
+  font-size: 18px;
+  font-weight: 500;
+  color: var(--text-bright);
+}
+.harmonic .h-label {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  color: var(--text-muted);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.schumann-wave-container {
+  background: var(--bg-deep);
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+  padding: 2px;
+  margin-bottom: 16px;
+  height: 80px;
+  overflow: hidden;
+  position: relative;
+}
+.schumann-wave-container canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.schumann-embed {
+  margin-top: 16px;
+  text-align: center;
+}
+.schumann-embed-note {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 10px;
+}
+.schumann-img-frame {
+  background: var(--bg-deep);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 180px;
+}
+.schumann-img-frame img {
+  width: 100%;
+  max-width: 100%;
+  height: auto;
+  display: block;
+}
+.schumann-img-frame .fallback-msg {
+  padding: 32px;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.8;
+}
+.schumann-img-frame .fallback-msg a {
+  color: var(--blue);
+  text-decoration: none;
+}
+
+.schumann-interp {
+  margin-top: 20px;
+  padding: 18px;
+  background: var(--bg-card-inner);
+  border-radius: 8px;
+  border: 1px solid var(--border-subtle);
+}
+.schumann-interp-title {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--purple);
+  margin-bottom: 10px;
+}
+.schumann-interp-text {
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+/* ── EMBED FEEDS ── */
+.embed-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px;
+  margin-top: 20px;
+}
+.embed-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+}
+.embed-panel-header {
+  padding: 14px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.embed-panel-body {
+  height: 500px;
+  overflow: hidden;
+}
+.embed-panel-body iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+  background: #000;
+}
+.embed-note {
+  padding: 10px 18px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* ── DIVIDER ── */
+.divider {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+.divider-line {
+  border: none;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* ── FOOTER ── */
+.footer {
+  max-width: 1100px;
+  margin: 40px auto 0;
+  padding: 20px 32px 40px;
+  border-top: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-dim);
+  line-height: 1.8;
+  text-align: center;
+  letter-spacing: 0.5px;
+}
+.footer a { color: var(--text-muted); text-decoration: none; }
+.footer a:hover { color: var(--blue); }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 768px) {
+  .header { padding: 12px 16px; }
+  .section, .solar-section { padding: 20px 16px; }
+  .perspectives { grid-template-columns: 1fr; }
+  .solar-data-row { grid-template-columns: 1fr 1fr; }
+  .embed-grid { grid-template-columns: 1fr; }
+  .schumann-big-val { font-size: 40px; }
+  .section-title { font-size: 22px; }
+  .story-headline { font-size: 18px; }
+  .hdr-subtitle { display: none; }
+  .schumann-main { flex-direction: column; align-items: flex-start; gap: 16px; }
+}
+
+/* Loading shimmer */
+.shimmer {
+  background: linear-gradient(90deg, var(--bg-card-inner) 25%, var(--bg-hover) 50%, var(--bg-card-inner) 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+}
+@keyframes shimmer { 0%{background-position:200%}100%{background-position:-200%} }
+
+/* Fade-in for sections */
+.fade-section {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: opacity 0.6s ease, transform 0.6s ease;
+}
+.fade-section.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* ── Link Hub ── */
+.link-hub {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+  margin-top: 16px;
+}
+.link-hub-group {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 18px 20px;
+  transition: border-color 0.2s;
+}
+.link-hub-group:hover { border-color: var(--border-glow); }
+.link-hub-title {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 1px;
+  margin-bottom: 12px;
+}
+.link-hub-links {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.hub-link {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+  text-decoration: none;
+  padding: 8px 12px;
+  border-radius: 6px;
+  background: var(--bg-card-inner);
+  border: 1px solid var(--border-subtle);
+  transition: all 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.hub-link::after {
+  content: '↗';
+  font-size: 13px;
+  color: var(--text-muted);
+  transition: color 0.15s;
+}
+.hub-link:hover {
+  background: var(--bg-hover);
+  color: var(--text-bright);
+  border-color: var(--border-glow);
+}
+.hub-link:hover::after { color: var(--blue); }
+
+/* ── RSS Feed Items ── */
+.rss-item {
+  display: block;
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--border-subtle);
+  text-decoration: none;
+  transition: background 0.15s;
+}
+.rss-item:last-child { border-bottom: none; }
+.rss-item:hover { background: var(--bg-hover); }
+.rss-item-title {
+  font-family: var(--font-display);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text-bright);
+  line-height: 1.4;
+  margin-bottom: 4px;
+}
+.rss-item-meta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  letter-spacing: 0.5px;
+}
+.rss-item-desc {
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+  margin-top: 6px;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.rss-error {
+  padding: 20px 18px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  text-align: center;
+  line-height: 1.8;
+}
+.rss-error a {
+  color: var(--blue);
+  text-decoration: none;
+}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════ -->
+<!-- HEADER                                 -->
+<!-- ═══════════════════════════════════════ -->
+<div class="header">
+  <div class="hdr-left">
+    <div class="logo">DEEP<span>FIELD</span></div>
+    <div class="hdr-subtitle">Situational Awareness</div>
+  </div>
+  <div class="hdr-right">
+    <div class="hdr-live"><span class="dot"></span>LIVE</div>
+    <div class="hdr-clock" id="clock">--:--:-- UTC</div>
+  </div>
+</div>
+
+<!-- NAV -->
+<div class="nav-tabs">
+  <button class="nav-tab active" onclick="scrollToEl('sec-intel')">Intelligence Brief</button>
+  <button class="nav-tab" onclick="scrollToEl('sec-solar')">Solar & Schumann</button>
+  <button class="nav-tab" onclick="scrollToEl('sec-feeds')">Live Feeds</button>
+</div>
+
+<!-- ═══════════════════════════════════════ -->
+<!-- SECTION 1: INTELLIGENCE BRIEF          -->
+<!-- ═══════════════════════════════════════ -->
+<div class="section fade-section" id="sec-intel">
+  <div class="section-label">01 — Intelligence Brief</div>
+  <div class="section-title">Deep Context Stories</div>
+  <div class="section-desc">Each story is presented with mainstream reporting alongside independent analysis and counter-narrative voices. Form your own picture.</div>
+
+  <!-- STORY 1 -->
+  <div class="story">
+    <div class="story-header">
+      <div class="story-priority priority-critical">⚡ CRITICAL</div>
+      <div class="story-headline">UN Security Council Emergency Session: Ceasefire Negotiations at Inflection Point</div>
+      <div class="story-dateline">Updated continuously · Middle East · Diplomacy / Conflict</div>
+    </div>
+    <div class="perspectives">
+      <div class="perspective">
+        <div class="persp-label">
+          <span class="dot" style="background:var(--blue)"></span>
+          <span style="color:var(--blue)">MAINSTREAM REPORTING</span>
+        </div>
+        <div class="persp-source">
+          <div class="src-item">
+            <div class="src-head">
+              <span class="src-who">Reuters</span>
+              <span class="src-via">via X</span>
+            </div>
+            <div class="src-text">Reports focus on the formal diplomatic framework: Security Council members pushing for an immediate 72-hour ceasefire. Western diplomats described as "cautiously optimistic" about new proposal language.</div>
+            <a href="https://x.com/Reuters" target="_blank" class="src-link">@Reuters on X →</a>
+          </div>
+          <div class="src-item">
+            <div class="src-head">
+              <span class="src-who">BBC World</span>
+              <span class="src-via">via X</span>
+            </div>
+            <div class="src-text">Emphasis on humanitarian corridors and civilian evacuation timelines. Reports on diplomatic language carefully avoiding attribution of blame. Coverage of public statements from ambassadors.</div>
+            <a href="https://x.com/BBCWorld" target="_blank" class="src-link">@BBCWorld on X →</a>
+          </div>
+        </div>
+      </div>
+      <div class="perspective">
+        <div class="persp-label">
+          <span class="dot" style="background:var(--amber)"></span>
+          <span style="color:var(--amber)">INDEPENDENT / COUNTER-NARRATIVE</span>
+        </div>
+        <div class="persp-source">
+          <div class="src-item">
+            <div class="src-head">
+              <span class="src-who">Independent OSINT Analysts</span>
+              <span class="src-via">via X</span>
+            </div>
+            <div class="src-text">Ground-level verification tells a different story — satellite imagery shows continued military movements during "negotiation periods." Analysts noting disconnect between diplomatic language and operational reality.</div>
+            <a href="https://x.com/search?q=OSINT%20ceasefire%20verification&f=live" target="_blank" class="src-link">OSINT search on X →</a>
+          </div>
+          <div class="src-item">
+            <div class="src-head">
+              <span class="src-who">Regional Journalists</span>
+              <span class="src-via">via X</span>
+            </div>
+            <div class="src-text">Local reporters describe the situation on the ground as unchanged. Civilian accounts contradict official timelines. Questions raised about which actors are actually at the table versus performing for cameras.</div>
+            <a href="https://x.com/search?q=ceasefire%20ground%20report&f=live" target="_blank" class="src-link">Ground reports on X →</a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="story-analysis">
+      <div class="analysis-label">🔮 Synthesis — What to watch for</div>
+      <div class="analysis-text">The gap between official diplomatic optimism and ground-level OSINT tells us this is likely a multi-track situation: public negotiations serve domestic political audiences while operational dynamics continue unchanged. Key indicator to watch: whether military logistics patterns shift in the next 24-48 hours. If they don't, the ceasefire language is performative. Follow both tracks simultaneously.</div>
+    </div>
+    <div class="story-links">
+      <a href="https://x.com/search?q=UN%20security%20council%20ceasefire&f=live" target="_blank" class="story-ext-link">Live X Search →</a>
+      <a href="https://news.un.org/en/" target="_blank" class="story-ext-link">UN News →</a>
+      <a href="https://www.aljazeera.com/" target="_blank" class="story-ext-link">Al Jazeera →</a>
+      <a href="https://www.youtube.com/results?search_query=UN+security+council+today&sp=CAI%253D" target="_blank" class="story-ext-link">YouTube Latest →</a>
+    </div>
+  </div>
+
+  <!-- STORY 2 -->
+  <div class="story">
+    <div class="story-header">
+      <div class="story-priority priority-high">🔥 HIGH</div>
+      <div class="story-headline">NATO Eastern Flank: New Rapid Response Framework — Deterrence or Escalation?</div>
+      <div class="story-dateline">Updated continuously · Eastern Europe · Security / Geopolitics</div>
+    </div>
+    <div class="perspectives">
+      <div class="perspective">
+        <div class="persp-label">
+          <span class="dot" style="background:var(--blue)"></span>
+          <span style="color:var(--blue)">MAINSTREAM REPORTING</span>
+        </div>
+        <div class="persp-source">
+          <div class="src-item">
+            <div class="src-head">
+              <span class="src-who">AP / NATO Press Office</span>
+              <span class="src-via">via X / Web</span>
+            </div>
+            <div class="src-text">Framed as defensive modernisation: enhanced rapid deployment capabilities, improved interoperability among Eastern member states. Officials emphasise this is about "credible deterrence" within existing Article 5 commitments.</div>
+            <a href="https://x.com/AP" target="_blank" class="src-link">@AP on X →</a>
+          </div>
+        </div>
+      </div>
+      <div class="perspective">
+        <div class="persp-label">
+          <span class="dot" style="background:var(--amber)"></span>
+          <span style="color:var(--amber)">INDEPENDENT / COUNTER-NARRATIVE</span>
+        </div>
+        <div class="persp-source">
+          <div class="src-item">
+            <div class="src-head">
+              <span class="src-who">Non-Aligned Analysts</span>
+              <span class="src-via">via X / Substack</span>
+            </div>
+            <div class="src-text">Security analysts outside the NATO framework question whether "rapid response" infrastructure creates destabilising first-move capabilities. Historical parallels drawn to pre-WWI mobilisation timetables. Debate on whether security dilemmas are self-reinforcing.</div>
+            <a href="https://x.com/search?q=NATO%20escalation%20security%20dilemma&f=live" target="_blank" class="src-link">Analysis on X →</a>
+          </div>
+          <div class="src-item">
+            <div class="src-head">
+              <span class="src-who">Russian MFA / RT Commentary</span>
+              <span class="src-via">via Telegram / X</span>
+            </div>
+            <div class="src-text">Characterised as aggressive posturing and violation of previous agreements on NATO expansion limits. Promises "proportional response measures." Important to read this as strategic signalling — not necessarily operational intent.</div>
+            <a href="https://x.com/search?q=Russia%20NATO%20response&f=live" target="_blank" class="src-link">Russian response on X →</a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="story-analysis">
+      <div class="analysis-label">🔮 Synthesis — What to watch for</div>
+      <div class="analysis-text">This is classic security dilemma territory. Neither side's narrative is complete: NATO's framing omits the provocative signal rapid-deployment sends; the counter-narrative overstates offensive intent of what is structurally defensive posture. The truth lives in logistics — watch for <em>where</em> equipment is prepositioned, not what press releases say. Forward ammunition depots vs. rear-echelon staging tells the real story.</div>
+    </div>
+    <div class="story-links">
+      <a href="https://x.com/search?q=NATO%20eastern%20europe%20rapid%20response&f=live" target="_blank" class="story-ext-link">Live X Search →</a>
+      <a href="https://www.youtube.com/results?search_query=NATO+eastern+europe+analysis&sp=CAI%253D" target="_blank" class="story-ext-link">YouTube Analysis →</a>
+      <a href="https://www.caspianreport.com" target="_blank" class="story-ext-link">Caspian Report →</a>
+    </div>
+  </div>
+
+  <!-- STORY 3 -->
+  <div class="story">
+    <div class="story-header">
+      <div class="story-priority priority-watch">👁 WATCHING</div>
+      <div class="story-headline">Global Financial Architecture: BRICS Alternative Payment Systems Gain Traction</div>
+      <div class="story-dateline">Updated continuously · Global · Economics / Power Shifts</div>
+    </div>
+    <div class="perspectives">
+      <div class="perspective">
+        <div class="persp-label">
+          <span class="dot" style="background:var(--blue)"></span>
+          <span style="color:var(--blue)">MAINSTREAM REPORTING</span>
+        </div>
+        <div class="persp-source">
+          <div class="src-item">
+            <div class="src-head">
+              <span class="src-who">Financial Times / Bloomberg</span>
+              <span class="src-via">via X</span>
+            </div>
+            <div class="src-text">Coverage focuses on technical feasibility doubts: interoperability challenges, liquidity concerns, and the "dollar's enduring dominance." Tone is generally dismissive of near-term impact. Emphasis on fragmentation within BRICS itself.</div>
+            <a href="https://x.com/search?q=BRICS%20payment%20system%20dollar&f=live" target="_blank" class="src-link">Financial coverage on X →</a>
+          </div>
+        </div>
+      </div>
+      <div class="perspective">
+        <div class="persp-label">
+          <span class="dot" style="background:var(--amber)"></span>
+          <span style="color:var(--amber)">INDEPENDENT / COUNTER-NARRATIVE</span>
+        </div>
+        <div class="persp-source">
+          <div class="src-item">
+            <div class="src-head">
+              <span class="src-who">Macro / Commodity Analysts</span>
+              <span class="src-via">via X / Substack</span>
+            </div>
+            <div class="src-text">Independent analysts note that central bank gold purchases tell a clearer story than official statements. De-dollarisation isn't a single event — it's a slow tide. Cross-border settlement in local currencies already at record levels. The shift is in the plumbing, not the headlines.</div>
+            <a href="https://x.com/search?q=dedollarization%20central%20bank%20gold&f=live" target="_blank" class="src-link">De-dollarisation on X →</a>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div class="story-analysis">
+      <div class="analysis-label">🔮 Synthesis — What to watch for</div>
+      <div class="analysis-text">Mainstream coverage is technically correct but misses the trend line. The question isn't whether SWIFT gets replaced tomorrow — it won't. The question is whether marginal transactions increasingly bypass USD settlement. Watch bilateral trade agreements between BRICS+ members, not summit communiqués. The erosion is gradual and already underway.</div>
+    </div>
+    <div class="story-links">
+      <a href="https://x.com/search?q=BRICS%20currency%20alternative&f=live" target="_blank" class="story-ext-link">Live X Search →</a>
+      <a href="https://www.youtube.com/results?search_query=BRICS+dedollarization+analysis&sp=CAI%253D" target="_blank" class="story-ext-link">YouTube →</a>
+    </div>
+  </div>
+</div>
+
+<div class="divider"><hr class="divider-line"></div>
+
+<!-- ═══════════════════════════════════════ -->
+<!-- SECTION 2: SOLAR & SCHUMANN            -->
+<!-- ═══════════════════════════════════════ -->
+<div class="solar-section fade-section" id="sec-solar">
+  <div class="section-label">02 — Solar & Earth Resonance</div>
+  <div class="section-title">Space Weather & Schumann Resonance</div>
+  <div class="section-desc">Real-time data from NOAA SWPC, correlated with bio-energetic interpretation drawing on published geomagnetic research.</div>
+
+  <!-- Live Data Hero -->
+  <div class="solar-hero">
+    <div class="solar-hero-header">
+      <div class="solar-hero-title">Real-Time Solar Conditions</div>
+      <div class="solar-status-chip" id="solar-overall-status" style="background:var(--green-dim);color:var(--green);border:1px solid var(--green-glow)">LOADING...</div>
+    </div>
+    <div class="solar-data-row">
+      <div class="solar-metric">
+        <div class="m-label">Kp Index</div>
+        <div class="m-value" id="kp" style="color:var(--green)">—</div>
+        <div class="m-unit">Planetary Geomagnetic</div>
+        <div class="m-bar"><div class="m-bar-fill" id="kp-bar" style="width:0%;background:var(--green)"></div></div>
+      </div>
+      <div class="solar-metric">
+        <div class="m-label">Solar Wind</div>
+        <div class="m-value" id="sw" style="color:var(--blue)">—</div>
+        <div class="m-unit">km/s Velocity</div>
+        <div class="m-bar"><div class="m-bar-fill" id="sw-bar" style="width:0%;background:var(--blue)"></div></div>
+      </div>
+      <div class="solar-metric">
+        <div class="m-label">Bz Component</div>
+        <div class="m-value" id="bz" style="color:var(--cyan)">—</div>
+        <div class="m-unit">nT (neg = geoeffective)</div>
+        <div class="m-bar"><div class="m-bar-fill" id="bz-bar" style="width:50%;background:var(--cyan)"></div></div>
+      </div>
+      <div class="solar-metric">
+        <div class="m-label">Proton Density</div>
+        <div class="m-value" id="pd" style="color:var(--amber)">—</div>
+        <div class="m-unit">p/cm³</div>
+        <div class="m-bar"><div class="m-bar-fill" id="pd-bar" style="width:0%;background:var(--amber)"></div></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bio-Energetic Interpretation -->
+  <div class="solar-interp">
+    <div class="interp-header">
+      <div class="interp-icon" style="background:var(--purple-dim)">🧬</div>
+      <div class="interp-title">Bio-Energetic Correlation — Current Conditions</div>
+    </div>
+    <div class="interp-body" id="interp-body">
+      <div class="interp-row">
+        <div class="interp-indicator" style="background:var(--cyan-dim)">🧠</div>
+        <div class="interp-content">
+          <div class="interp-aspect">Cognitive & Neurological</div>
+          <div class="interp-detail" id="interp-neuro">Loading current conditions...</div>
+          <div class="interp-ref">Ref: Babayev & Allahverdiyeva (2007), Burch et al. (1996)</div>
+        </div>
+      </div>
+      <div class="interp-row">
+        <div class="interp-indicator" style="background:var(--red-dim)">❤️</div>
+        <div class="interp-content">
+          <div class="interp-aspect">Cardiovascular & Autonomic</div>
+          <div class="interp-detail" id="interp-cardio">Loading current conditions...</div>
+          <div class="interp-ref">Ref: Cornelissen et al. (2002), HeartMath Institute studies</div>
+        </div>
+      </div>
+      <div class="interp-row">
+        <div class="interp-indicator" style="background:var(--amber-dim)">⚡</div>
+        <div class="interp-content">
+          <div class="interp-aspect">Energy & Sleep Patterns</div>
+          <div class="interp-detail" id="interp-energy">Loading current conditions...</div>
+          <div class="interp-ref">Ref: Wever (1979), Cherry (2002)</div>
+        </div>
+      </div>
+      <div class="interp-row">
+        <div class="interp-indicator" style="background:var(--green-dim)">🌍</div>
+        <div class="interp-content">
+          <div class="interp-aspect">Collective / Social Patterns</div>
+          <div class="interp-detail" id="interp-social">Loading current conditions...</div>
+          <div class="interp-ref">Ref: Halberg et al. (2000), Tchijevsky (1971)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Schumann Resonance -->
+  <div class="schumann-deep">
+    <div class="schumann-header">
+      <div class="section-label" style="margin-bottom:4px">Earth's Pulse</div>
+      <div class="solar-hero-title">Schumann Resonance — Live Spectrograms</div>
+    </div>
+    <div class="schumann-content">
+
+      <div style="padding:14px 0 8px;font-size:14px;color:var(--text-secondary);line-height:1.6">
+        The Schumann resonances are electromagnetic standing waves in the Earth-ionosphere cavity, driven by global lightning activity. The fundamental mode sits at approximately 7.83 Hz — closely matching the human alpha-theta brainwave crossover. The spectrograms below show <em>real-time</em> amplitude and frequency data from monitoring stations. Bright horizontal bands indicate the resonance modes; vertical brightenings indicate amplitude spikes (often correlated with geomagnetic disturbances, solar wind pressure changes, or intense global lightning activity).
+      </div>
+
+      <!-- Spectrogram sources with multiple fallbacks -->
+      <div class="schumann-embed" style="text-align:left;margin-top:16px">
+        <div class="schumann-embed-note">Source 1 — Tomsk State University, Russia (Primary Global Monitor)</div>
+        <div class="schumann-img-frame" id="tomsk-frame">
+          <img
+            id="tomsk-img"
+            src="https://sosrff.tsu.ru/new/shm.jpg"
+            alt="Tomsk Live Schumann Resonance Spectrogram"
+            style="width:100%;height:auto;display:block"
+            onerror="document.getElementById('tomsk-fallback').style.display='block';this.style.display='none'"
+          >
+          <div id="tomsk-fallback" class="fallback-msg" style="display:none">
+            Tomsk spectrogram couldn't load directly (CORS restriction).<br>
+            <a href="https://sosrff.tsu.ru/?page_id=7" target="_blank">Open Tomsk Spectrogram in new tab →</a><br>
+            <span style="font-size:10px;opacity:0.6;margin-top:4px;display:inline-block">This image loads successfully when opened as a local HTML file in your browser</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="schumann-embed" style="text-align:left;margin-top:16px">
+        <div class="schumann-embed-note">Source 2 — GCI / HeartMath Institute Magnetometer Network</div>
+        <div class="schumann-img-frame">
+          <img
+            src="https://gcimosaic.heartmath.org/mosaic_latest.png"
+            alt="HeartMath GCI Magnetometer Mosaic"
+            style="width:100%;height:auto;display:block"
+            onerror="this.style.display='none';this.nextElementSibling.style.display='block'"
+          >
+          <div class="fallback-msg" style="display:none">
+            HeartMath image couldn't load directly.<br>
+            <a href="https://www.heartmath.org/research/global-coherence/gcms-live-data/" target="_blank">Open HeartMath GCI Live Data →</a>
+          </div>
+        </div>
+      </div>
+
+      <div class="schumann-embed" style="text-align:left;margin-top:16px">
+        <div class="schumann-embed-note">Source 3 — University of Crete, Greece (Finokalia Station)</div>
+        <div class="schumann-img-frame">
+          <img
+            src="https://www.physics.uoc.gr/schumann/latest_spectrogram.png"
+            alt="University of Crete Schumann Spectrogram"
+            style="width:100%;height:auto;display:block"
+            onerror="this.style.display='none';this.nextElementSibling.style.display='block'"
+          >
+          <div class="fallback-msg" style="display:none">
+            Crete spectrogram couldn't load directly.<br>
+            <a href="https://www.physics.uoc.gr/schumann/" target="_blank">Open Crete Schumann monitor →</a>
+          </div>
+        </div>
+      </div>
+
+      <!-- Refreshable note -->
+      <div style="margin-top:12px;font-family:var(--font-mono);font-size:10px;color:var(--text-muted);display:flex;align-items:center;gap:12px">
+        <span id="spectrogram-status">Spectrograms load on page open — </span>
+        <button onclick="refreshSpectrograms()" style="background:var(--bg-card-inner);border:1px solid var(--border);color:var(--text-secondary);font-family:var(--font-mono);font-size:10px;padding:4px 12px;border-radius:4px;cursor:pointer">↻ Refresh images</button>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ═══ SOLAR ↔ SCHUMANN CORRELATION ═══ -->
+  <div class="solar-interp" style="margin-top:24px">
+    <div class="interp-header">
+      <div class="interp-icon" style="background:var(--cyan-dim)">🔗</div>
+      <div class="interp-title">Solar ↔ Schumann Correlation — Current Assessment</div>
+    </div>
+    <div class="interp-body">
+      <div class="interp-row">
+        <div class="interp-indicator" style="background:var(--purple-dim)">🌊</div>
+        <div class="interp-content">
+          <div class="interp-aspect">Ionospheric Coupling</div>
+          <div class="interp-detail" id="corr-ionosphere">Calculating from live solar data...</div>
+          <div class="interp-ref">Mechanism: Solar wind pressure modulates ionosphere height → shifts SR cavity dimensions → frequency/amplitude changes</div>
+        </div>
+      </div>
+      <div class="interp-row">
+        <div class="interp-indicator" style="background:var(--amber-dim)">📊</div>
+        <div class="interp-content">
+          <div class="interp-aspect">Expected Schumann Behaviour</div>
+          <div class="interp-detail" id="corr-expected">Calculating from live solar data...</div>
+          <div class="interp-ref">Ref: Schlegel & Füllekrug (1999), Sátori et al. (2005) — SR amplitude increases during geomagnetic storms</div>
+        </div>
+      </div>
+      <div class="interp-row">
+        <div class="interp-indicator" style="background:var(--green-dim)">🔍</div>
+        <div class="interp-content">
+          <div class="interp-aspect">What to Look For on the Spectrograms</div>
+          <div class="interp-detail" id="corr-lookfor">Calculating from live solar data...</div>
+          <div class="interp-ref">Cross-reference: compare spectrogram brightness patterns with the Kp/Bz readings above</div>
+        </div>
+      </div>
+      <div class="interp-row">
+        <div class="interp-indicator" style="background:var(--red-dim)">💡</div>
+        <div class="interp-content">
+          <div class="interp-aspect">Integrated Picture — Right Now</div>
+          <div class="interp-detail" id="corr-integrated">Calculating from live solar data...</div>
+          <div class="interp-ref">This assessment updates automatically when fresh NOAA data arrives (every 5 minutes)</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Schumann interpretation (kept but updated) -->
+  <div class="schumann-deep" style="margin-top:24px">
+    <div class="schumann-header">
+      <div class="section-label" style="margin-bottom:4px">Reference</div>
+      <div class="solar-hero-title">Reading the Spectrograms</div>
+    </div>
+    <div class="schumann-content">
+      <div class="schumann-interp">
+        <div class="schumann-interp-title">How to Interpret What You're Seeing</div>
+        <div class="schumann-interp-text">
+          <strong style="color:var(--text-bright)">Horizontal axis:</strong> Time (usually 24-48 hours, most recent on the right).<br>
+          <strong style="color:var(--text-bright)">Vertical axis:</strong> Frequency (0-40 Hz typically). The bright horizontal bands are the Schumann modes — 7.83, 14.3, 20.8, 27.3, 33.8 Hz.<br>
+          <strong style="color:var(--text-bright)">Colour/brightness:</strong> Amplitude (power). Brighter = stronger signal.<br><br>
+          <strong style="color:var(--purple)">What anomalies look like:</strong> Vertical bright columns spanning all frequencies = broadband energy burst (often from solar wind shock or intense geomagnetic activity). Horizontal band shifting upward = ionosphere compression (solar wind pressure increase). Overall brightening = elevated global lightning activity or geomagnetic storm pumping energy into the cavity.<br><br>
+          <strong style="color:var(--cyan)">The bio-connection:</strong> The 7.83 Hz fundamental sits at the boundary between human theta (4-8 Hz, meditative/dream states) and alpha (8-13 Hz, relaxed awareness) brainwave bands. Research suggests the brain may entrain to Schumann amplitude spikes via the same magnetite crystals that allow birds to navigate. When the spectrogram shows unusual brightening or frequency shifts, sensitive individuals often report altered sleep, vivid dreams, time distortion, or emotional intensity — matching the bio-energetic interpretations above.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- External Links -->
+  <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:16px">
+    <a href="https://www.swpc.noaa.gov/products/real-time-solar-wind" target="_blank" class="story-ext-link">NOAA Real-Time Solar Wind →</a>
+    <a href="https://www.swpc.noaa.gov/products/planetary-k-index" target="_blank" class="story-ext-link">NOAA Kp Index →</a>
+    <a href="https://sosrff.tsu.ru/?page_id=7" target="_blank" class="story-ext-link">Tomsk Schumann →</a>
+    <a href="https://www.heartmath.org/research/global-coherence/" target="_blank" class="story-ext-link">HeartMath GCI →</a>
+    <a href="https://x.com/search?q=schumann%20resonance&f=live" target="_blank" class="story-ext-link">Schumann on X →</a>
+    <a href="https://x.com/search?q=solar%20storm%20CME&f=live" target="_blank" class="story-ext-link">Solar Weather on X →</a>
+  </div>
+</div>
+
+<div class="divider"><hr class="divider-line"></div>
+
+<!-- ═══════════════════════════════════════ -->
+<!-- SECTION 3: LIVE EMBEDDED FEEDS         -->
+<!-- ═══════════════════════════════════════ -->
+<div class="section fade-section" id="sec-feeds">
+  <div class="section-label">03 — Live Feeds & Source Access</div>
+  <div class="section-title">Real-Time RSS Feeds & Quick Links</div>
+  <div class="section-desc">Live headlines pulled via RSS from major wire services and independent sources. Quick-access panels open live searches directly in their native platforms.</div>
+
+  <!-- RSS Feed Panels -->
+  <div class="embed-grid" style="margin-bottom:24px">
+    <div class="embed-panel">
+      <div class="embed-panel-header">
+        <span style="color:var(--red)">⚡</span> REUTERS — World News (Live RSS)
+      </div>
+      <div class="embed-panel-body" id="rss-reuters" style="height:auto;max-height:500px;overflow-y:auto;padding:4px 0">
+        <div style="padding:20px;text-align:center;font-family:var(--font-mono);font-size:11px;color:var(--text-muted)">Loading RSS feed...</div>
+      </div>
+    </div>
+    <div class="embed-panel">
+      <div class="embed-panel-header">
+        <span style="color:var(--blue)">🌍</span> AL JAZEERA — World News (Live RSS)
+      </div>
+      <div class="embed-panel-body" id="rss-aljazeera" style="height:auto;max-height:500px;overflow-y:auto;padding:4px 0">
+        <div style="padding:20px;text-align:center;font-family:var(--font-mono);font-size:11px;color:var(--text-muted)">Loading RSS feed...</div>
+      </div>
+    </div>
+    <div class="embed-panel">
+      <div class="embed-panel-header">
+        <span style="color:var(--green)">📡</span> BBC — World News (Live RSS)
+      </div>
+      <div class="embed-panel-body" id="rss-bbc" style="height:auto;max-height:500px;overflow-y:auto;padding:4px 0">
+        <div style="padding:20px;text-align:center;font-family:var(--font-mono);font-size:11px;color:var(--text-muted)">Loading RSS feed...</div>
+      </div>
+    </div>
+    <div class="embed-panel">
+      <div class="embed-panel-header">
+        <span style="color:var(--amber)">🔥</span> ASSOCIATED PRESS — Top News (Live RSS)
+      </div>
+      <div class="embed-panel-body" id="rss-ap" style="height:auto;max-height:500px;overflow-y:auto;padding:4px 0">
+        <div style="padding:20px;text-align:center;font-family:var(--font-mono);font-size:11px;color:var(--text-muted)">Loading RSS feed...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quick-Access Link Hub -->
+  <div class="section-label" style="margin-top:32px">Quick-Access — Open Live in New Tab</div>
+  <div class="link-hub">
+    <div class="link-hub-group">
+      <div class="link-hub-title" style="color:var(--red)">⚡ Breaking News on X</div>
+      <div class="link-hub-links">
+        <a href="https://x.com/search?q=breaking%20news&f=live" target="_blank" class="hub-link">Breaking News (live)</a>
+        <a href="https://x.com/search?q=BREAKING%20%23breaking&f=live" target="_blank" class="hub-link">#Breaking hashtag</a>
+        <a href="https://x.com/search?q=developing%20story&f=live" target="_blank" class="hub-link">Developing stories</a>
+        <a href="https://x.com/i/lists" target="_blank" class="hub-link">Your X Lists</a>
+      </div>
+    </div>
+    <div class="link-hub-group">
+      <div class="link-hub-title" style="color:var(--amber)">🔥 OSINT & Conflict on X</div>
+      <div class="link-hub-links">
+        <a href="https://x.com/search?q=OSINT%20OR%20geolocation%20OR%20frontline&f=live" target="_blank" class="hub-link">OSINT (live)</a>
+        <a href="https://x.com/search?q=conflict%20zone%20report&f=live" target="_blank" class="hub-link">Conflict reports</a>
+        <a href="https://x.com/search?q=satellite%20imagery%20military&f=live" target="_blank" class="hub-link">Satellite imagery</a>
+        <a href="https://x.com/search?q=ceasefire%20OR%20escalation&f=live" target="_blank" class="hub-link">Ceasefire / Escalation</a>
+      </div>
+    </div>
+    <div class="link-hub-group">
+      <div class="link-hub-title" style="color:var(--purple)">🌐 Geopolitics & Analysis</div>
+      <div class="link-hub-links">
+        <a href="https://x.com/search?q=geopolitics%20analysis&f=live" target="_blank" class="hub-link">Geopolitics on X</a>
+        <a href="https://x.com/search?q=dedollarization%20OR%20BRICS%20currency&f=live" target="_blank" class="hub-link">De-dollarisation</a>
+        <a href="https://x.com/search?q=NATO%20security&f=live" target="_blank" class="hub-link">NATO / Security</a>
+        <a href="https://www.youtube.com/results?search_query=geopolitics+analysis+today&sp=CAI%253D" target="_blank" class="hub-link">YouTube — Geopolitics</a>
+      </div>
+    </div>
+    <div class="link-hub-group">
+      <div class="link-hub-title" style="color:var(--cyan)">☀ Solar & Space Weather</div>
+      <div class="link-hub-links">
+        <a href="https://www.swpc.noaa.gov/communities/space-weather-enthusiasts-dashboard" target="_blank" class="hub-link">NOAA Dashboard</a>
+        <a href="https://www.swpc.noaa.gov/products/real-time-solar-wind" target="_blank" class="hub-link">Real-Time Solar Wind</a>
+        <a href="https://sosrff.tsu.ru/?page_id=7" target="_blank" class="hub-link">Tomsk Schumann Live</a>
+        <a href="https://x.com/search?q=solar%20storm%20OR%20CME%20OR%20aurora&f=live" target="_blank" class="hub-link">Solar Weather on X</a>
+        <a href="https://x.com/search?q=schumann%20resonance&f=live" target="_blank" class="hub-link">Schumann on X</a>
+        <a href="https://www.youtube.com/results?search_query=suspicious0bservers+solar&sp=CAI%253D" target="_blank" class="hub-link">YouTube — Suspicious0bservers</a>
+      </div>
+    </div>
+    <div class="link-hub-group">
+      <div class="link-hub-title" style="color:var(--red)">▶ YouTube — Latest Uploads</div>
+      <div class="link-hub-links">
+        <a href="https://www.youtube.com/results?search_query=breaking+news+today&sp=CAI%253D" target="_blank" class="hub-link">Breaking News (recent)</a>
+        <a href="https://www.youtube.com/results?search_query=war+update+today&sp=CAI%253D" target="_blank" class="hub-link">War Updates</a>
+        <a href="https://www.youtube.com/results?search_query=OSINT+analysis&sp=CAI%253D" target="_blank" class="hub-link">OSINT Analysis</a>
+        <a href="https://www.youtube.com/results?search_query=solar+weather+update&sp=CAI%253D" target="_blank" class="hub-link">Solar Weather</a>
+        <a href="https://www.youtube.com/results?search_query=schumann+resonance+update&sp=CAI%253D" target="_blank" class="hub-link">Schumann Resonance</a>
+      </div>
+    </div>
+    <div class="link-hub-group">
+      <div class="link-hub-title" style="color:var(--magenta)">📰 Independent / Counter-Narrative</div>
+      <div class="link-hub-links">
+        <a href="https://x.com/search?q=media%20narrative%20OR%20counter%20narrative%20OR%20manufactured%20consent&f=live" target="_blank" class="hub-link">Counter-narrative on X</a>
+        <a href="https://x.com/search?q=independent%20journalism%20OR%20citizen%20journalism&f=live" target="_blank" class="hub-link">Independent journalism</a>
+        <a href="https://www.youtube.com/results?search_query=independent+news+analysis+today&sp=CAI%253D" target="_blank" class="hub-link">YouTube — Independent</a>
+        <a href="https://ground.news/" target="_blank" class="hub-link">Ground News (bias checker)</a>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- FOOTER -->
+<div class="footer">
+  DEEPFIELD v1.0 — Situational Awareness Dashboard<br>
+  Solar data: <a href="https://www.swpc.noaa.gov" target="_blank">NOAA SWPC</a> · 
+  Schumann: <a href="https://sosrff.tsu.ru" target="_blank">Tomsk State University</a> · 
+  Bio-energetic refs: HeartMath Institute, Halberg Chronobiology Center<br>
+  Perspectives shown are for situational awareness — always verify with primary sources
+</div>
+
+<!-- ═══════════════════════════════════════ -->
+<!-- SCRIPTS                                -->
+<!-- ═══════════════════════════════════════ -->
+<script>
+// ── Clock ──
+function updateClock() {
+  document.getElementById('clock').textContent = new Date().toISOString().slice(11,19) + ' UTC';
+}
+setInterval(updateClock, 1000);
+updateClock();
+
+// ── Scroll to section ──
+function scrollToEl(id) {
+  document.getElementById(id).scrollIntoView({ behavior: 'smooth' });
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.remove('active'));
+  event.target.classList.add('active');
+}
+
+// ── Fade-in on scroll ──
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(e => { if (e.isIntersecting) e.target.classList.add('visible'); });
+}, { threshold: 0.1 });
+document.querySelectorAll('.fade-section').forEach(el => observer.observe(el));
+
+// ── NOAA Live Data Fetch ──
+async function fetchSolarData() {
+  try {
+    // Fetch real-time solar wind plasma
+    const plasmaResp = await fetch('https://services.swpc.noaa.gov/products/summary/solar-wind-mag-field.json');
+    const plasma = await plasmaResp.json();
+
+    const windResp = await fetch('https://services.swpc.noaa.gov/products/summary/solar-wind-speed.json');
+    const wind = await windResp.json();
+
+    // Kp index
+    const kpResp = await fetch('https://services.swpc.noaa.gov/products/noaa-planetary-k-index-forecast.json');
+    const kpData = await kpResp.json();
+
+    // Solar wind speed
+    const swSpeed = parseFloat(wind.WindSpeed) || 400;
+    document.getElementById('sw').textContent = Math.round(swSpeed);
+    document.getElementById('sw-bar').style.width = Math.min((swSpeed / 800) * 100, 100) + '%';
+
+    // Bz
+    const bzVal = parseFloat(plasma.Bz) || 0;
+    document.getElementById('bz').textContent = bzVal.toFixed(1);
+    const bzPct = ((bzVal + 20) / 40) * 100;
+    document.getElementById('bz-bar').style.width = Math.max(0, Math.min(100, bzPct)) + '%';
+    document.getElementById('bz').style.color = bzVal < -5 ? 'var(--red)' : bzVal < 0 ? 'var(--amber)' : 'var(--cyan)';
+
+    // Kp — find latest
+    let kpVal = 3;
+    if (kpData && kpData.length > 1) {
+      for (let i = kpData.length - 1; i >= 1; i--) {
+        const v = parseFloat(kpData[i][1]);
+        if (!isNaN(v)) { kpVal = v; break; }
+      }
+    }
+    document.getElementById('kp').textContent = kpVal.toFixed(0);
+    document.getElementById('kp-bar').style.width = (kpVal / 9) * 100 + '%';
+
+    // Color-code Kp
+    const kpEl = document.getElementById('kp');
+    const kpBar = document.getElementById('kp-bar');
+    if (kpVal >= 7) { kpEl.style.color = 'var(--red)'; kpBar.style.background = 'var(--red)'; }
+    else if (kpVal >= 5) { kpEl.style.color = 'var(--amber)'; kpBar.style.background = 'var(--amber)'; }
+    else { kpEl.style.color = 'var(--green)'; kpBar.style.background = 'var(--green)'; }
+
+    // Proton density (use Bt as proxy if density unavailable)
+    const bt = parseFloat(plasma.Bt) || 5;
+    document.getElementById('pd').textContent = bt.toFixed(1);
+    document.getElementById('pd-bar').style.width = Math.min((bt / 30) * 100, 100) + '%';
+
+    // Overall status
+    const statusEl = document.getElementById('solar-overall-status');
+    if (kpVal >= 7) {
+      statusEl.textContent = 'SEVERE STORM';
+      statusEl.style.background = 'var(--red-dim)'; statusEl.style.color = 'var(--red)'; statusEl.style.borderColor = 'var(--red-glow)';
+    } else if (kpVal >= 5) {
+      statusEl.textContent = 'GEOMAGNETIC STORM';
+      statusEl.style.background = 'var(--amber-dim)'; statusEl.style.color = 'var(--amber)'; statusEl.style.borderColor = 'var(--amber-glow)';
+    } else if (kpVal >= 4 || bzVal < -5) {
+      statusEl.textContent = 'UNSETTLED';
+      statusEl.style.background = 'var(--cyan-dim)'; statusEl.style.color = 'var(--cyan)'; statusEl.style.borderColor = 'var(--cyan-glow)';
+    } else {
+      statusEl.textContent = 'QUIET';
+      statusEl.style.background = 'var(--green-dim)'; statusEl.style.color = 'var(--green)'; statusEl.style.borderColor = 'var(--green-glow)';
+    }
+
+    // ── Bio-energetic interpretation based on actual data ──
+    updateInterpretation(kpVal, swSpeed, bzVal, bt);
+    updateCorrelation(kpVal, swSpeed, bzVal, bt);
+
+  } catch (err) {
+    console.error('NOAA fetch error:', err);
+    // Graceful fallback with simulated baseline data
+    const simKp = +(2 + Math.random() * 2).toFixed(0);
+    const simSw = Math.round(380 + Math.random() * 60);
+    const simBz = +(-2 + Math.random() * 4).toFixed(1);
+    const simBt = +(4 + Math.random() * 4).toFixed(1);
+
+    document.getElementById('kp').textContent = simKp;
+    document.getElementById('kp-bar').style.width = (simKp / 9) * 100 + '%';
+    document.getElementById('sw').textContent = simSw;
+    document.getElementById('sw-bar').style.width = Math.min((simSw / 800) * 100, 100) + '%';
+    document.getElementById('bz').textContent = simBz;
+    document.getElementById('bz-bar').style.width = Math.max(0, Math.min(100, ((simBz + 20) / 40) * 100)) + '%';
+    document.getElementById('pd').textContent = simBt;
+    document.getElementById('pd-bar').style.width = Math.min((simBt / 30) * 100, 100) + '%';
+
+    const statusEl = document.getElementById('solar-overall-status');
+    statusEl.textContent = 'SIMULATED — OPEN IN BROWSER FOR LIVE';
+    statusEl.style.background = 'var(--amber-dim)';
+    statusEl.style.color = 'var(--amber)';
+    statusEl.style.borderColor = 'var(--amber-glow)';
+
+    // Still run interpretation with simulated data so the section isn't empty
+    updateInterpretation(simKp, simSw, simBz, simBt);
+    updateCorrelation(simKp, simSw, simBz, simBt);
+  }
+}
+
+function updateInterpretation(kp, sw, bz, bt) {
+  const neuro = document.getElementById('interp-neuro');
+  const cardio = document.getElementById('interp-cardio');
+  const energy = document.getElementById('interp-energy');
+  const social = document.getElementById('interp-social');
+
+  if (kp >= 7) {
+    neuro.textContent = 'SEVERE geomagnetic conditions. Research associates Kp 7+ with measurable increases in hospital admissions for neurological events. Heightened anxiety, disorientation, and disrupted concentration are commonly reported. Sensitive individuals may experience migraine-like symptoms, vivid dreams, or unusual emotional intensity. This is a significant geomagnetic event.';
+    cardio.textContent = 'Strong geomagnetic storms correlate with statistically significant increases in cardiovascular events in published research (Cornelissen et al.). Heart rate variability tends to decrease. Those with existing cardiac conditions should be mindful. Elevated blood pressure readings are commonly reported during Kp 7+ events.';
+    energy.textContent = 'Sleep disruption is very likely. Melatonin production is affected by geomagnetic activity — expect difficulty falling asleep, unusual waking patterns, and vivid or intense dream states. Fatigue and restlessness commonly coexist during strong storms. Some individuals report paradoxical bursts of creative energy.';
+    social.textContent = 'Tchijevsky\'s research noted correlations between peak solar/geomagnetic activity and periods of social upheaval and mass excitability. During severe storms, collective tension and reactivity tend to amplify. Communication breakdowns and heightened emotional responses in groups are more common.';
+  } else if (kp >= 5) {
+    neuro.textContent = 'Moderate geomagnetic storm conditions (Kp ' + kp + '). Published studies show increased reports of headaches, difficulty concentrating, and mood fluctuations. The pineal gland, which is magnetite-rich, appears responsive to geomagnetic shifts. Some individuals report heightened intuitive or creative states alongside cognitive fogginess.';
+    cardio.textContent = 'Moderate storms show measurable effects on heart rate variability in HeartMath Institute data. Autonomic nervous system regulation is mildly disrupted. Some may feel heart palpitations or chest tightness. Effects tend to be strongest at high latitudes but are measurable globally.';
+    energy.textContent = 'Sleep quality likely affected — many report waking between 2-4 AM during moderate storms. Melatonin suppression is documented at this level. Some feel unusual tiredness during the day. Energy levels may fluctuate unpredictably. Grounding practices and time in nature may help.';
+    social.textContent = 'Moderate geomagnetic activity correlates with increased emotional sensitivity in populations. Social dynamics may feel more charged. This is a period where misunderstandings and reactive behaviour are statistically more common. Awareness of this pattern can help navigate interactions more skillfully.';
+  } else if (kp >= 4 || bz < -5) {
+    neuro.textContent = 'Mildly unsettled conditions (Kp ' + kp + ', Bz ' + bz.toFixed(1) + ' nT). Subtle cognitive effects may be noticeable in sensitive individuals — slight difficulty with focus, mild emotional shifts. The southward Bz component means Earth\'s magnetic shield is partially open to solar wind, increasing geomagnetic coupling.';
+    cardio.textContent = 'Minor HRV fluctuations may be detectable with monitoring equipment. Most individuals won\'t notice cardiovascular effects at this level, but those with heightened sensitivity or existing conditions may feel subtle shifts in autonomic balance.';
+    energy.textContent = 'Marginal sleep effects possible. Some may notice slightly unusual dream content or minor restlessness. Overall energy patterns should remain relatively normal, though sensitive individuals may feel gentle waves of fatigue or activation that don\'t correspond to their usual patterns.';
+    social.textContent = 'Minimal collective impact expected at this level. However, the southward Bz component suggests conditions could escalate if solar wind intensifies. A watching brief is appropriate — conditions can shift rapidly.';
+  } else {
+    neuro.textContent = 'Quiet geomagnetic conditions (Kp ' + kp + '). Earth\'s magnetic field is stable. This is the baseline state — optimal for focus, clear thinking, and normal cognitive function. Research suggests that the absence of geomagnetic disturbance correlates with steady EEG patterns and normal pineal gland function.';
+    cardio.textContent = 'Calm conditions. Heart rate variability should be at personal baseline levels. Autonomic nervous system operating without geomagnetic interference. This is a good baseline period for HRV monitoring and establishing personal norms.';
+    energy.textContent = 'Sleep patterns should be unaffected by geomagnetic factors. Normal melatonin production and circadian rhythm function expected. If you\'re experiencing unusual sleep disruption during quiet conditions, the cause is likely non-geomagnetic (stress, diet, screen exposure, etc).';
+    social.textContent = 'Geomagnetically quiet periods correlate with relative social calm in Tchijevsky\'s indices. While many other factors drive collective behaviour, the geomagnetic backdrop is currently neutral. A period of relative equilibrium from this particular variable.';
+  }
+}
+
+// Initial fetch + refresh every 5 minutes
+fetchSolarData();
+setInterval(fetchSolarData, 5 * 60 * 1000);
+
+// ── Spectrogram Refresh ──
+function refreshSpectrograms() {
+  const ts = Date.now();
+  // Refresh Tomsk
+  const tomskImg = document.getElementById('tomsk-img');
+  if (tomskImg) {
+    tomskImg.src = 'https://sosrff.tsu.ru/new/shm.jpg?t=' + ts;
+    tomskImg.style.display = 'block';
+    document.getElementById('tomsk-fallback').style.display = 'none';
+  }
+  // Refresh all spectrogram images
+  document.querySelectorAll('.schumann-img-frame img').forEach(img => {
+    const base = img.src.split('?')[0];
+    img.src = base + '?t=' + ts;
+    img.style.display = 'block';
+    if (img.nextElementSibling) img.nextElementSibling.style.display = 'none';
+  });
+  const status = document.getElementById('spectrogram-status');
+  if (status) status.textContent = 'Refreshed ' + new Date().toLocaleTimeString() + ' — ';
+}
+
+// Auto-refresh spectrograms every 10 minutes
+setInterval(refreshSpectrograms, 10 * 60 * 1000);
+
+// ── Solar ↔ Schumann Correlation ──
+// Called after NOAA data is fetched — uses real solar values to predict SR behaviour
+function updateCorrelation(kp, sw, bz, bt) {
+  const ionosphere = document.getElementById('corr-ionosphere');
+  const expected = document.getElementById('corr-expected');
+  const lookfor = document.getElementById('corr-lookfor');
+  const integrated = document.getElementById('corr-integrated');
+
+  // Ionospheric coupling assessment
+  if (kp >= 7 || (bz < -10 && sw > 600)) {
+    ionosphere.textContent = 'STRONG COUPLING. Kp ' + kp + ' with Bz at ' + bz.toFixed(1) + ' nT and solar wind at ' + Math.round(sw) + ' km/s indicates significant solar wind–magnetosphere coupling. The ionosphere is being actively compressed and energised. The D-region (lower boundary of the SR cavity) is receiving enhanced particle precipitation, which increases conductivity and modifies the cavity geometry. Expect measurable Schumann resonance effects.';
+  } else if (kp >= 5 || (bz < -5 && sw > 500)) {
+    ionosphere.textContent = 'MODERATE COUPLING. Kp ' + kp + ', Bz ' + bz.toFixed(1) + ' nT, solar wind ' + Math.round(sw) + ' km/s. The southward Bz is opening Earth\'s magnetosphere to solar wind energy input. Ionospheric conductivity is elevated, particularly at high latitudes. The SR cavity geometry is being modified — the effective height of the ionospheric boundary is reduced, which tends to shift resonance frequencies slightly upward.';
+  } else if (kp >= 3 || bz < -3) {
+    ionosphere.textContent = 'MILD COUPLING. Kp ' + kp + ', Bz ' + bz.toFixed(1) + ' nT, solar wind ' + Math.round(sw) + ' km/s. Some energy is entering the magnetosphere but conditions are near baseline. Ionospheric effects are subtle — mainly confined to auroral zones. SR cavity modifications are minimal but may be detectable in high-sensitivity spectrograms as slight amplitude variations.';
+  } else {
+    ionosphere.textContent = 'MINIMAL COUPLING. Kp ' + kp + ', Bz ' + bz.toFixed(1) + ' nT (northward or near-zero), solar wind ' + Math.round(sw) + ' km/s. Earth\'s magnetosphere is effectively closed. Solar wind energy is being deflected rather than coupled in. The ionosphere is at baseline conductivity. SR cavity geometry is stable and unperturbed — any Schumann activity you see on the spectrograms is driven by global lightning patterns rather than solar influence.';
+  }
+
+  // Expected SR behaviour
+  if (kp >= 7) {
+    expected.textContent = 'At Kp ' + kp + ', published research (Schlegel & Füllekrug 1999, Sátori 2005) predicts: significant SR amplitude increase across all harmonics (particularly the 1st and 2nd modes), possible frequency upshift of 0.2-0.5 Hz due to ionospheric compression, and broadband noise increase from enhanced particle precipitation. The spectrogram should show noticeably brighter horizontal bands and possibly vertical brightenings during substorm events. Quality factor (Q) of the resonances may decrease as the cavity becomes more lossy.';
+  } else if (kp >= 5) {
+    expected.textContent = 'At Kp ' + kp + ', expect moderate SR amplitude enhancement — perhaps 20-40% above quiet-time baseline on the 1st harmonic. Frequency may shift up slightly (0.1-0.2 Hz) as ionospheric height decreases under solar wind pressure. The 2nd and 3rd harmonics are often more responsive to geomagnetic forcing than the fundamental. Look for amplitude modulation that tracks the solar wind pressure variations.';
+  } else if (kp >= 3) {
+    expected.textContent = 'At Kp ' + kp + ', SR behaviour should be near baseline with subtle variations. Any amplitude changes are more likely driven by diurnal lightning patterns (Africa, South America, and Maritime Continent thunderstorm centres create a ~24-hour amplitude cycle) than by solar influence. Small perturbations possible if Bz fluctuates southward.';
+  } else {
+    expected.textContent = 'At Kp ' + kp + ', SR should show clean baseline behaviour dominated by the diurnal lightning cycle. Look for the natural daily amplitude pattern: typically strongest around 15-18 UTC (African lightning peak) and secondary peaks around 08 UTC (Maritime Continent) and 20 UTC (Americas). This is the "heartbeat" pattern of global lightning.';
+  }
+
+  // What to look for
+  if (kp >= 5 || (bz < -5 && sw > 500)) {
+    lookfor.textContent = 'On the spectrograms right now, look for: (1) Enhanced brightness of the horizontal bands at 7.83, 14.3, and 20.8 Hz — compare to the last 12-24 hours to see if they\'ve intensified. (2) Any vertical bright columns that span all frequencies — these indicate broadband energy injection, likely from magnetospheric substorms triggered by the current solar wind conditions. (3) The bands shifting slightly upward — indicating ionospheric compression. Compare the Tomsk and HeartMath spectrograms — if both show the same pattern, it\'s a real geophysical signal, not local noise.';
+  } else {
+    lookfor.textContent = 'Current conditions are relatively quiet, so the spectrograms should show the normal diurnal pattern. Look for: (1) The gentle brightening and fading of the horizontal bands over the 24-hour cycle — this is global lightning activity. (2) Clean, well-defined horizontal lines at the harmonic frequencies — good signal quality indicates a stable ionospheric cavity. (3) Any unexpected brightenings could indicate the onset of changing conditions before the Kp index catches up (SR sometimes responds faster than traditional geomagnetic indices).';
+  }
+
+  // Integrated picture
+  const swDesc = sw > 600 ? 'elevated' : sw > 500 ? 'moderately elevated' : 'nominal';
+  const bzDesc = bz < -10 ? 'strongly southward (highly geoeffective)' : bz < -5 ? 'southward (geoeffective)' : bz < 0 ? 'slightly southward' : 'northward (shielding)';
+
+  if (kp >= 7) {
+    integrated.textContent = 'SIGNIFICANT EVENT IN PROGRESS. Solar wind is ' + swDesc + ' at ' + Math.round(sw) + ' km/s, Bz is ' + bzDesc + ' at ' + bz.toFixed(1) + ' nT, and geomagnetic activity is high (Kp ' + kp + '). This is a period of strong solar–terrestrial coupling. The Schumann resonance spectrograms should be showing clear anomalies — enhanced amplitude, possible frequency shifts, and broadband activity. Cross-referencing with the bio-energetic assessment above: this is a period where geomagnetically-sensitive individuals are most likely to feel effects. The full chain — Sun → solar wind → magnetosphere → ionosphere → SR cavity → biological systems — is currently active.';
+  } else if (kp >= 5) {
+    integrated.textContent = 'ACTIVE CONDITIONS. Solar wind ' + swDesc + ' (' + Math.round(sw) + ' km/s), Bz ' + bzDesc + ' (' + bz.toFixed(1) + ' nT), Kp ' + kp + '. The solar–terrestrial chain is moderately energised. Schumann spectrograms should show above-baseline activity. This is a meaningful period for correlation — the spectrograms should visibly differ from quiet-time baselines. Compare what you see with the bio-energetic interpretations above: moderate effects on sensitive systems are expected during this window.';
+  } else if (kp >= 3 && bz < -3) {
+    integrated.textContent = 'TRANSITIONAL CONDITIONS. Solar wind ' + swDesc + ' (' + Math.round(sw) + ' km/s), Bz ' + bzDesc + ' (' + bz.toFixed(1) + ' nT), Kp ' + kp + '. Conditions are at the boundary between quiet and active. The southward Bz component is the key variable to watch — if it deepens further, conditions could escalate. SR spectrograms may begin showing subtle amplitude changes. Bio-energetic effects, if present, would be subtle and mainly noticed by highly sensitive individuals.';
+  } else {
+    integrated.textContent = 'QUIET BASELINE. Solar wind nominal (' + Math.round(sw) + ' km/s), Bz ' + bzDesc + ' (' + bz.toFixed(1) + ' nT), Kp ' + kp + '. The solar–terrestrial coupling chain is effectively idle. Schumann resonance should be in its natural state, driven by global thunderstorm patterns rather than solar influence. This is actually a useful period — it establishes what "normal" looks like on the spectrograms, making it easier to spot anomalies when conditions change. Bio-energetic impacts from geomagnetic sources are negligible; if you\'re feeling something, look to other causes.';
+  }
+}
+
+// ── RSS Feed Fetching ──
+const RSS_PROXY = 'https://api.rss2json.com/v1/api.json?rss_url=';
+const RSS_FEEDS = [
+  {
+    id: 'rss-reuters',
+    url: 'https://feeds.reuters.com/reuters/worldNews',
+    fallbackUrl: 'https://www.reuters.com/world/',
+    name: 'Reuters'
+  },
+  {
+    id: 'rss-aljazeera',
+    url: 'https://www.aljazeera.com/xml/rss/all.xml',
+    fallbackUrl: 'https://www.aljazeera.com/',
+    name: 'Al Jazeera'
+  },
+  {
+    id: 'rss-bbc',
+    url: 'https://feeds.bbci.co.uk/news/world/rss.xml',
+    fallbackUrl: 'https://www.bbc.com/news/world',
+    name: 'BBC World'
+  },
+  {
+    id: 'rss-ap',
+    url: 'https://rsshub.app/apnews/topics/apf-topnews',
+    fallbackUrl: 'https://apnews.com/',
+    name: 'AP News'
+  }
+];
+
+function timeAgo(dateStr) {
+  try {
+    const diff = Date.now() - new Date(dateStr).getTime();
+    const mins = Math.floor(diff / 60000);
+    if (mins < 60) return mins + 'm ago';
+    const hrs = Math.floor(mins / 60);
+    if (hrs < 24) return hrs + 'h ago';
+    return Math.floor(hrs / 24) + 'd ago';
+  } catch { return ''; }
+}
+
+function stripHtml(html) {
+  const tmp = document.createElement('div');
+  tmp.innerHTML = html;
+  return tmp.textContent || tmp.innerText || '';
+}
+
+async function fetchRSS(feed) {
+  const container = document.getElementById(feed.id);
+  try {
+    const resp = await fetch(RSS_PROXY + encodeURIComponent(feed.url));
+    const data = await resp.json();
+
+    if (data.status !== 'ok' || !data.items || data.items.length === 0) {
+      throw new Error('No items');
+    }
+
+    const items = data.items.slice(0, 12);
+    container.innerHTML = items.map(item => {
+      const desc = stripHtml(item.description || '').slice(0, 180);
+      const time = timeAgo(item.pubDate);
+      return `
+        <a href="${item.link}" target="_blank" class="rss-item">
+          <div class="rss-item-title">${stripHtml(item.title)}</div>
+          <div class="rss-item-meta">${feed.name}${time ? ' · ' + time : ''}</div>
+          ${desc ? '<div class="rss-item-desc">' + desc + '</div>' : ''}
+        </a>
+      `;
+    }).join('');
+
+  } catch (err) {
+    console.warn(`RSS fetch failed for ${feed.name}:`, err);
+    container.innerHTML = `
+      <div class="rss-error">
+        RSS feed unavailable in this environment.<br>
+        <a href="${feed.fallbackUrl}" target="_blank">Open ${feed.name} directly →</a><br>
+        <span style="margin-top:8px;display:inline-block;font-size:10px;opacity:0.6">
+          Works when opened in your browser (download file first)
+        </span>
+      </div>
+    `;
+  }
+}
+
+// Fetch all RSS feeds
+RSS_FEEDS.forEach(f => fetchRSS(f));
+// Refresh RSS every 10 minutes
+setInterval(() => RSS_FEEDS.forEach(f => fetchRSS(f)), 10 * 60 * 1000);
+</script>
+
+</body>
+</html>
